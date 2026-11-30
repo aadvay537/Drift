@@ -112,9 +112,16 @@ export function computeDrift(items) {
   const endDate = fmtDate(clean[clean.length - 1].t);
   const topClusters = dominantShiftTopics(safeEarly, safeLate);
   const habitChanges = describeHabits({ eDur, lDur, eSess, lSess, late: safeLate });
+  // The raw numbers behind the verdict, so the report can show its working.
+  // (Display only — they don't change the type, score or thresholds.)
+  const measures = {
+    intensityEarly: round2(eInt), intensityLate: round2(lInt),
+    topicsEarly: eTopics, topicsLate: lTopics,
+    intensityDrivers: intensityDrivers(safeEarly, safeLate),
+  };
 
   if (!candidates.length) {
-    return { type: 'mixed', confidence: confidenceFor(clean.length, coverageDays, 0), coverageDays, itemCount: clean.length, weeks, percent: 0, driftScore, severity, metric: '', startDate, endDate, topClusters, habitChanges };
+    return { type: 'mixed', confidence: confidenceFor(clean.length, coverageDays, 0), coverageDays, itemCount: clean.length, weeks, percent: 0, driftScore, severity, metric: '', startDate, endDate, topClusters, habitChanges, measures };
   }
 
   candidates.sort((a, b) => b.score - a.score);
@@ -133,6 +140,7 @@ export function computeDrift(items) {
     confidence: confidenceFor(clean.length, coverageDays, win.score),
     topClusters,
     habitChanges,
+    measures,
     allSignals: candidates.map((c) => ({ type: c.type, percent: c.percent })),
   };
 }
@@ -164,6 +172,25 @@ function dominantShiftTopics(early, late) {
     .map((tp) => ({ tp, gain: (l[tp] || 0) - (e[tp] || 0), lateShare: l[tp] || 0 }))
     .sort((a, b) => (b.gain - a.gain) || (b.lateShare - a.lateShare))
     .filter((x) => (x.lateShare || 0) > 0.05)
+    .slice(0, 3)
+    .map((x) => x.tp);
+}
+
+// Which topics pushed the average intensity up? Each topic's part of the
+// average is (its share of viewing × its average intensity); the change in
+// that part between early and late adds up exactly to the overall change.
+function intensityDrivers(early, late) {
+  const part = (items) => {
+    const o = {};
+    for (const x of items) o[x.topic] = (o[x.topic] || 0) + x.intensity / (items.length || 1);
+    return o;
+  };
+  const e = part(early), l = part(late);
+  return [...new Set([...Object.keys(e), ...Object.keys(l)])]
+    .filter((tp) => tp !== 'other')
+    .map((tp) => ({ tp, rise: (l[tp] || 0) - (e[tp] || 0) }))
+    .filter((x) => x.rise > 0.005)
+    .sort((a, b) => b.rise - a.rise)
     .slice(0, 3)
     .map((x) => x.tp);
 }
@@ -210,4 +237,5 @@ function avg(a) { return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
 function tally(a) { const o = {}; for (const x of a) o[x] = (o[x] || 0) + 1; return o; }
 function share(counts, n) { const o = {}; for (const k in counts) o[k] = counts[k] / (n || 1); return o; }
 function pct(x) { return Math.round(x * 100); }
+function round2(x) { return Math.round(x * 100) / 100; }
 function fmtDate(t) { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }

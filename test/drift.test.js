@@ -38,6 +38,16 @@ const wild = computeDrift(mkTimeline(0.60)); // +100% intensity
 assert(wild.driftScore > mild.driftScore, `a bigger escalation scores higher (${wild.driftScore} > ${mild.driftScore})`);
 assert(typeof computeDrift(mkTimeline(0.30)).driftScore === 'number', 'even a "mixed" (no shift) result still carries a score');
 
+// ---- "How this was measured": the numbers behind the verdict ----
+assert(wild.measures && wild.measures.intensityEarly === 0.3 && wild.measures.intensityLate === 0.6, `escalation shows its averages (${wild.measures?.intensityEarly} → ${wild.measures?.intensityLate})`);
+const mixedDrivers = computeDrift(Array.from({ length: 40 }, (_, i) => ({
+  topic: i < 20 ? 'cooking_food' : (i % 2 ? 'commentary_drama' : 'cooking_food'),
+  intensity: i >= 20 && i % 2 ? 0.8 : 0.2, durationSec: 300,
+  watchedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+})));
+assert(mixedDrivers.type === 'escalation' && mixedDrivers.measures.intensityDrivers[0] === 'commentary_drama', `the topic behind a rise is named (${mixedDrivers.measures?.intensityDrivers})`);
+assert(a.type === 'escalation' && a.percent === 68, 'sample verdict unchanged (escalation, +68%)');
+
 // ---- parseFlexibleDate: the year-less / weekday headers YouTube really shows ----
 const NOW = new Date('2026-07-14T18:00:00'); // a Tuesday
 const day = (iso) => (iso || '').slice(0, 10);
