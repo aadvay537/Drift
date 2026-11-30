@@ -1,6 +1,6 @@
 // app.js — the browser orchestrator. Nothing identifying leaves this page except
 // cleaned titles (YouTube/Reddit), and only after you approve the preview.
-import { computeDrift, RULES_VERSION } from './drift.js';
+import { computeDrift, RULES_VERSION, THRESHOLDS } from './drift.js';
 import { ensureUsableTimeline, parseFlexibleDate, cleanItems, normalizeHistoryFile } from './normalize.js';
 import { readHistoryFile } from './platforms.js';
 import { keywordLabel } from './labeler.js';
@@ -656,7 +656,9 @@ function browserReport(drift) {
     headline: head,
     driving: clusters.length ? `Most of the change sits in ${clusters.join(', ')}.` : 'The change is spread across several topics.',
     changed: (drift.habitChanges?.length ? drift.habitChanges.join(' ') + ' ' : '') + 'Is this how you want your week to look?',
-    tryThis: tries[drift.type] || tries.mixed,
+    tryThis: (drift.type === 'escalation' && drift.measures?.intensityDrivers?.length)
+      ? `Try one day with less ${topicName(drift.measures.intensityDrivers[0]).toLowerCase()} and see if your focus feels different.`
+      : (tries[drift.type] || tries.mixed),
     toneChecked: true, source: 'browser',
   };
 }
@@ -678,6 +680,8 @@ function renderReport() {
   if (real && weeks.length > 1) tiles.push(`<div class="tile wide"><h4>Week by week</h4>${timelineSvg(weeks, file.hasTitles, extras.turn)}</div>`);
   if (real && extras.shift.length) tiles.push(`<div class="tile"><h4>What moved</h4><p class="sub"><span style="color:var(--mist)">Earlier</span> vs <span style="color:var(--lantern)">recent</span></p>${shiftRows(extras.shift)}</div>`);
   if (real) tiles.push(`<div class="tile ${extras.shift.length ? '' : 'wide'}"><h4>Your habits</h4>${habitsHtml(report)}</div>`);
+  const measured = real && file.hasTitles ? measuredHtml(drift) : '';
+  if (measured) tiles.push(`<div class="tile wide"><h4>How this was measured</h4>${measured}</div>`);
   if (real && extras.hours) tiles.push(`<div class="tile wide"><h4>When you watch</h4>${clockSvg(extras.hours)}</div>`);
   if (extras.igTopics.length) tiles.push(`<div class="tile wide"><h4>What Instagram thinks you like</h4><div class="chips">${extras.igTopics.slice(0, 24).map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div></div>`);
   const small = [];
@@ -804,6 +808,26 @@ function dialHtml(score) {
     <svg viewBox="0 0 160 160"><circle class="track" cx="80" cy="80" r="70" fill="none" stroke-width="9"/>
     <circle class="val" cx="80" cy="80" r="70" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${reduceMotion ? C * (1 - score / 100) : C}" data-to="${C * (1 - score / 100)}"/></svg>
     <div class="dial-num"><b>${score}</b><span>drift score</span></div></div>`;
+}
+
+// Shows the numbers behind an Escalation or Narrowing result, so people can
+// judge for themselves whether it matches how their feed felt.
+function measuredHtml(drift) {
+  const m = drift.measures;
+  if (!m) return '';
+  if (drift.type === 'escalation') {
+    const drivers = (m.intensityDrivers || []).map((t) => topicName(t).toLowerCase());
+    return `<p class="body">Each title got a score from <b>0</b> (calm, like a tutorial or recipe) to <b>1</b> (highly charged, like outrage, shock or drama).</p>
+      <div class="big-stat measured-stat">${m.intensityEarly.toFixed(2)} → ${m.intensityLate.toFixed(2)}<small>average score, earlier → recent</small></div>
+      <p class="body">Drift calls it Escalation when the average rises by more than ${Math.round(THRESHOLDS.escalation * 100)}%.${drivers.length ? ` Most of the rise came from ${esc(drivers.join(', '))}.` : ''}</p>
+      <p class="sub measured-note">"Charged" doesn't mean "bad". Exciting sport or big comedy can score higher than calm videos too.</p>`;
+  }
+  if (drift.type === 'narrowing') {
+    return `<p class="body">Drift counts the topics that each make up at least 8% of what you watch.</p>
+      <div class="big-stat measured-stat">${m.topicsEarly} → ${m.topicsLate}<small>topics, earlier → recent</small></div>
+      <p class="body">Drift calls it Narrowing when this drops by more than ${Math.round(THRESHOLDS.narrowing * 100)}%.</p>`;
+  }
+  return '';
 }
 
 function habitsHtml(report) {

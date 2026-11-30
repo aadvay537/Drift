@@ -695,3 +695,8 @@ body.ask-body { overflow: hidden; overscroll-behavior: none; }
   body.cw-open { overflow: hidden; }
   .chat-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); padding: 11px 16px 11px 13px; font-size: 15px; }
 }
+
+/* "How this was measured" tile */
+.measured-stat { margin: 14px 0 12px; font-size: 36px; }
+.measured-stat small { display: block; margin: 6px 0 0; }
+.tile .measured-note { margin: 12px 0 0; }
