@@ -27,16 +27,32 @@ async function withPage(browser, ctxOpts, fn) {
 }
 
 const browser = await chromium.launch();
-for (const [label, opts] of [['desktop', { viewport: { width: 1280, height: 860 } }], ['phone', devices['iPhone 13']]]) {
+for (const [label, opts] of [['desktop', { viewport: { width: 1280, height: 860 } }], ['phone', devices['iPhone 13']], ['small phone', devices['iPhone SE']]]) {
   console.log(`\nPages (${label})`);
   for (const p of PAGES) {
     await withPage(browser, opts, async (page, errors) => {
       const res = await page.goto(SITE + p, { waitUntil: 'networkidle', timeout: 60000 }).catch((e) => ({ status: () => String(e) }));
       await page.waitForTimeout(800);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      // Scrolled to the bottom, the "Ask Drift" corner bubble must not cover any button or link.
+      const covered = await page.evaluate(async () => {
+        const fab = document.getElementById('chatFab');
+        if (!fab) return [];
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        await new Promise((r) => setTimeout(r, 150));
+        const f = fab.getBoundingClientRect();
+        return [...document.querySelectorAll('button, a[href], input, select, label')].filter((e) => {
+          if (e === fab) return false;
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height) return false;
+          const ov = Math.max(0, Math.min(r.right, f.right) - Math.max(r.left, f.left)) * Math.max(0, Math.min(r.bottom, f.bottom) - Math.max(r.top, f.top));
+          return ov > 0.3 * r.width * r.height;
+        }).map((e) => (e.innerText || e.tagName).trim().slice(0, 30));
+      });
       if (res.status() !== 200) bad(`${p}: HTTP ${res.status()}`);
       else if (errors.length) bad(`${p}: console errors → ${errors.slice(0, 3).join(' | ')}`);
       else if (wide) bad(`${p}: page scrolls sideways on ${label}`);
+      else if (covered.length) bad(`${p}: Ask Drift bubble covers "${covered.join('", "')}" on ${label}`);
       else ok(`${p}`);
     });
   }

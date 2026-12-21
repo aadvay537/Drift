@@ -321,6 +321,9 @@ details.more pre { max-height: 260px; overflow: auto; background: var(--abyss); 
 .chat-fab::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--lantern-ink); box-shadow: 0 0 0 3px rgba(36, 26, 3, .18); }
 .chat-fab:hover { transform: translateY(-2px); }
 .chat-fab.open { opacity: 0; pointer-events: none; }
+/* Leave room under the page so the corner bubble never covers a button or
+   footer link once you scroll to the bottom (it did on smaller phones). */
+body:has(> .chat-fab) { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .chat-widget { position: fixed; right: 20px; bottom: 20px; z-index: 45; width: min(420px, calc(100vw - 24px)); height: min(620px, calc(100svh - 96px)); display: flex; flex-direction: column; background: var(--deep); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--tide), 0 30px 80px -20px #000; overflow: hidden; transition: width .25s var(--ease), height .25s var(--ease); }
 .chat-widget.big { width: min(760px, calc(100vw - 24px)); height: calc(100svh - 40px); }
 @media (max-width: 560px) { .chat-widget { right: 12px; bottom: 12px; height: calc(100svh - 24px); } }
